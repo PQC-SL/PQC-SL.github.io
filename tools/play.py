@@ -31,11 +31,29 @@ def explorer(page, snap):
     page.wait_for_function("document.querySelector('#side code').textContent.includes('more')"); snap("packet")
     page.click('#tab-about'); snap("about")
 
+def diagrams(page):
+    """Both views of every protocol: no text cut off, and packets only between devices that really talk."""
+    talks = {"signal": {"ac", "bc"}, "smime": {"ac", "ad", "bd", "bc"}, "dnssec": {"ac", "cd", "bc"}, "firmware": {"ac", "bc"}, "jwt": {"ac", "ab", "bc"}}
+    for pid in page.evaluate("PROTOCOLS.map(p => p.id)"):
+        pairs = page.evaluate("p => PROTOCOLS.find(x => x.id === p).packets.map(k => [k.from, k.to].sort().join(''))", pid)
+        assert set(pairs) == talks.get(pid, {"ab"}), (pid, pairs)
+        page.evaluate("h => location.hash = h", pid)
+        for m in "01":
+            page.click(f'[data-mode="{m}"]')
+            for view in ("net", "seq"):
+                page.click(f'[data-view="{view}"]')
+                cut = page.evaluate("""() => { const s = document.querySelector('#net'), b = s.getBoundingClientRect();
+                    return [...s.querySelectorAll('text')].filter(t => t.textContent).filter(t => { const r = t.getBoundingClientRect(); return r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1; }).map(t => t.textContent) }""")
+                assert not cut, (pid, m, view, cut)
+        page.click('[data-view="net"]')
+
 def play(page, snap):
     page.goto(url); snap("explorer")
     go = lambda h: page.evaluate("h => location.hash = h", h)
     done = lambda: page.wait_for_selector(".done h3").inner_text()
     out = {}
+    diagrams(page)
+    page.evaluate("location.hash = 'tls'"); page.click('[data-mode="0"]')
     explorer(page, snap)
     go("magpie"); snap("magpie")
     for _ in range(7):
