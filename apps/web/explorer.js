@@ -17,50 +17,96 @@ const label = (id) => S.p.nodes[id][1];
 // Height in SVG units from the device's foot to the centre of its square sprite.
 const AIM = { laptop: 26, server: 48, stack: 36, router: 24, phone: 39, chip: 10 }, SPRITE = 183.7;
 const sprite = (type, k = 1) => `<image href="art/${type}.webp" x="${-SPRITE / 2 * k}" y="${(-AIM[type] - SPRITE / 2) * k}" width="${SPRITE * k}" height="${SPRITE * k}"/>`;
-const POS = { wide: { box: [900, 470], a: [150, 368], hub: [425, 228], b: [715, 134], c: [715, 372], cut: 72 }, tall: { box: [460, 560], a: [84, 450], hub: [196, 280], b: [350, 146], c: [360, 440], cut: 60 } };
+const POS = {
+  wide: { box: [900, 530], a: [140, 400], hub: [420, 285], b: [735, 182], c: [735, 410], d: [140, 182], lan: { a: [290, 455], b: [848, 130] } },
+  tall: { box: [460, 640], a: [88, 520], hub: [200, 345], b: [365, 150], c: [365, 510], d: [88, 150], lan: { a: [240, 565], b: [235, 112] } },
+};
+const LOCK = '<circle r="10.500" fill="#0b6d63" stroke="#d5fff9" stroke-width="1.500"/><path d="M-3-1V-3.500a3 3 0 0 1 6 0V-1" fill="none" stroke="#fff" stroke-width="1.800"/><rect x="-4.800" y="-1" width="9.600" height="6.800" rx="1.300" fill="#fff"/>';
 let L = POS.wide;
-function drawNet() {
-  const svg = $('#net'), n = S.p.nodes;
-  L = svg.clientWidth && svg.clientWidth < 560 ? POS.tall : POS.wide;
-  const [W, H] = L.box;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const ids = Object.keys(n), K = 1.18, tall = L === POS.tall;
-  const cable = ids.map((id) => { const d = `M${L[id]}L${L.hub}`; return `<path d="${d}" stroke="#0008" stroke-width="10" transform="translate(0 5)"/><path d="${d}" stroke="#14070c" stroke-width="8"/><path d="${d}" stroke="#7a4b50" stroke-width="2" transform="translate(0 -2)"/><path d="${d}" stroke="#3fe0cf" stroke-width="2.500" stroke-dasharray="2 22"/>`; }).join('');
-  const dev = (id, type, text) => { const [x, y] = L[id]; return `<g transform="translate(${x} ${y})">${sprite(type, K)}<text y="${type === 'phone' ? 42 : 68}" text-anchor="middle" fill="#fff6f0" font-size="18" font-weight="700">${text}</text></g>`; };
-  const [hx, hy] = L.hub;
-  svg.innerHTML = `<image href="art/floor-${tall ? 'tall' : 'wide'}.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><g stroke-linecap="round" fill="none">${cable}</g>${dev('b', ...n.b)}${n.c ? dev('c', ...n.c) : ''}${dev('hub', 'router', 'Public network')}<image href="art/magpie.webp" x="${hx - 97}" y="${hy - 108}" width="215" height="124"/><g id="pile"></g>${dev('a', ...n.a)}<g id="fly"></g>`;
-  drawPile();
+// Slide any text that would leave the drawing back inside it.
+function keepInside(svg) {
+  const [, , W] = svg.getAttribute('viewBox').split(' ').map(Number);
+  svg.querySelectorAll('text').forEach((t) => {
+    t.removeAttribute('dx'); if (!t.textContent || !svg.clientWidth) return;
+    const b = t.getBBox(), at0 = +(/translate\(([-\d.]+)/.exec(t.parentNode.getAttribute('transform') || '') || [0, 0])[1], l = b.x + at0, r = l + b.width;
+    if (l < 6) t.setAttribute('dx', 6 - l); else if (r > W - 6) t.setAttribute('dx', W - 6 - r);
+  });
 }
-const letter = (x, y, kind, s = 1) => `<ellipse cx="${x}" cy="${y + 15 * s}" rx="${19 * s}" ry="${4 * s}" fill="#0006"/><image href="art/letter-${kind}.webp" x="${x - 24 * s}" y="${y - 18.5 * s}" width="${48 * s}" height="${37 * s}"/>`;
-function drawPile() {
+const poly = (pts) => `M${pts.map((p) => p.join(' ')).join('L')}`;
+// The places a packet passes, in order. Traffic from behind a gateway starts and ends at the inner device.
+const path = (k) => { const p = [L[k.from], L.hub, L[k.to]]; return k.lan ? [L.lan[k.from], ...p, L.lan[k.to]] : p; };
+// What each device holds after the first n packets.
+const holds = (n) => Object.assign({}, S.p.start, ...packets().slice(0, n).map((k) => k.now));
+function drawNet() {
+  const svg = $('#net'), n = S.p.nodes, lan = S.p.lan || {};
+  L = svg.clientWidth && svg.clientWidth < 560 ? POS.tall : POS.wide;
+  const [W, H] = L.box, tall = L === POS.tall, K = tall ? 1 : 1.1;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const wire = (d) => `<path d="${d}" stroke="#0008" stroke-width="10" transform="translate(0 5)"/><path d="${d}" stroke="#14070c" stroke-width="8"/><path d="${d}" stroke="#7a4b50" stroke-width="2" transform="translate(0 -2)"/>`;
+  const cable = Object.keys(n).map((id) => wire(poly([L[id], L.hub]))).join('') + Object.keys(lan).map((id) => wire(poly([L.lan[id], L[id]]))).join('');
+  const text = (y, s, size, more = '') => `<text y="${y}" text-anchor="middle" fill="#fff6f0" font-size="${size}" font-weight="700" ${more}>${s}</text>`;
+  const foot = (type) => (type === 'phone' ? 40 : 60);
+  const dev = (id, type, name) => `<g transform="translate(${L[id]})">${sprite(type, K)}${text(foot(type), name, 18)}${id === 'hub' ? '' : text(foot(type) + 21, '', 15, `data-now="${id}" style="fill:#7ff0e2"`)}</g>`;
+  const inner = Object.entries(lan).map(([id, [type, name]]) => `<g transform="translate(${L.lan[id]})">${sprite(type, .6)}${text(38, name, 15)}</g>`).join('');
+  const [hx, hy] = L.hub;
+  svg.innerHTML = `<image href="art/floor-${tall ? 'tall' : 'wide'}.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice"/><g stroke-linecap="round" stroke-linejoin="round" fill="none">${cable}<g id="tube"></g><g id="route"></g></g>${n.d ? dev('d', ...n.d) : ''}${dev('b', ...n.b)}${inner}${n.c ? dev('c', ...n.c) : ''}${dev('hub', 'router', 'Public network')}<image href="art/magpie.webp" x="${hx - 97}" y="${hy - 108}" width="215" height="124"/><g id="pile"></g>${dev('a', ...n.a)}<g id="fly"></g>`;
+  drawLive();
+}
+const letter = (x, y, k, s = 1, seal = k.seal) => `<ellipse cx="${x}" cy="${y + 15 * s}" rx="${19 * s}" ry="${4 * s}" fill="#0006"/><image href="art/letter-${k.kind}.webp" x="${x - 24 * s}" y="${y - 18.5 * s}" width="${48 * s}" height="${37 * s}"/>${seal ? `<g transform="translate(${x + 19 * s} ${y - 12 * s}) scale(${s * .95})">${LOCK}</g>` : ''}`;
+// Everything that changes from step to step: the route in use, the sealed channel, what each device holds, and the magpie's pile.
+function drawLive(k = packets()[S.step - 1]) {
   const g = $('#pile'); if (!g) return;
-  const [x, y] = L.hub, list = packets().slice(0, S.step);
-  g.innerHTML = list.map((k, i) => letter(x + 112 + (i % 2) * 5, y + 16 - i * 9, k.kind, .8)).join('') + (list.length ? `<text x="${x + 142}" y="${y + 22}" fill="#fff6f0" font-size="16" font-weight="700">${list.length} copied</text>` : '');
+  const [x, y] = L.hub, list = packets().slice(0, S.step), now = holds(S.step);
+  $$('#net [data-now]').forEach((t) => { t.textContent = now[t.dataset.now] || ''; });
+  const line = S.p.tube && [...list, k].some((q) => q && q.seal) ? poly([L.a, L.hub, L.b]) : '';
+  $('#tube').innerHTML = line && `<path d="${line}" stroke="#19c2b0" stroke-width="30" opacity=".38"/><path d="${line}" stroke="#7ff0e2" stroke-width="2" stroke-dasharray="1 9" transform="translate(0 -14)"/><path d="${line}" stroke="#7ff0e2" stroke-width="2" stroke-dasharray="1 9" transform="translate(0 14)"/>`;
+  const pts = k && path(k), c = k && KIND[k.kind][1];
+  $('#route').innerHTML = k ? `<path d="${poly(pts)}" stroke="${c}" stroke-width="5"/>${pts.slice(1).map((q, i) => { const p = pts[i], t = q === L.hub ? .5 : .58, far = Math.hypot(q[0] - p[0], q[1] - p[1]) > 90; return far ? `<path d="M11 0L-9-11V11Z" fill="${c}" stroke="#2a0812" stroke-width="2" transform="translate(${p[0] + (q[0] - p[0]) * t} ${p[1] + (q[1] - p[1]) * t}) rotate(${Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI})"/>` : ''; }).join('')}` : '';
+  g.innerHTML = list.map((q, i) => letter(x + 112 + (i % 2) * 5, y + 22 - i * 8, q, .8, 0)).join('') + (list.length ? `<text x="${x + 142}" y="${y + 28}" fill="#fff6f0" font-size="16" font-weight="700">${list.length} copied</text>` : '');
+  keepInside($('#net'));
 }
 function drawSeq() {
-  const svg = $('#net'), ids = S.p.nodes.c ? ['a', 'c', 'b'] : ['a', 'b'], list = packets(), W = svg.clientWidth && svg.clientWidth < 560 ? 460 : 900, H = Math.max(W === 900 ? 470 : 0, 172 + list.length * 58);
-  const x = (id) => 80 + ids.indexOf(id) * (W - 160) / (ids.length - 1);
+  const svg = $('#net'), ids = [...(S.p.order || 'ab')], list = packets(), narrow = svg.clientWidth && svg.clientWidth < 560, W = narrow ? 460 : 900, ROW = 66, H = Math.max(narrow ? 0 : 470, 176 + list.length * ROW);
+  const edge = ids.length > 3 && narrow ? 56 : narrow ? 76 : 104, x = (id) => edge + ids.indexOf(id) * (W - 2 * edge) / (ids.length - 1), F = narrow ? 14 : 16;
+  const words = (s) => { if (!narrow || s.length < 10 || !s.includes(' ')) return ['', s]; const i = s.indexOf(' ', s.split(' ').length > 2 ? s.indexOf(' ') + 1 : 0); return [s.slice(0, i), s.slice(i + 1)]; };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `<image href="art/floor-${W === 900 ? 'wide' : 'tall'}.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" opacity=".7"/>` + ids.map((id) => `<path d="M${x(id)} 124V${H - 12}" stroke="#1a0a10" stroke-width="7"/><path d="M${x(id) - 1} 124V${H - 12}" stroke="#7a4b50" stroke-width="2"/><g transform="translate(${x(id)} 72)">${sprite(S.p.nodes[id][0], .56)}</g><text x="${x(id)}" y="116" text-anchor="middle" fill="#fff6f0" font-size="${W === 900 ? 18 : 15}" font-weight="700">${label(id)}</text>`).join('') + list.map((k, i) => {
-    const y = 166 + i * 58, a = x(k.from), b = x(k.to), d = Math.sign(b - a), on = i < S.step, c = KIND[k.kind][1], t = at(k.info);
-    return `<g opacity="${on ? 1 : .38}"><path d="M${a} ${y}H${b - d * 6}" stroke="${c}" stroke-width="${i === S.step - 1 ? 6 : 3.500}"/><path d="M${b} ${y}l${-d * 14}-8v16Z" fill="${c}"/><text x="${Math.min(Math.max((a + b) / 2, 10 + t.length * 4), W - 10 - t.length * 4)}" y="${y - 11}" text-anchor="middle" fill="#fff6f0" font-size="${W === 900 ? 16 : 15}">${t}</text></g>`;
+  const heads = ids.map((id) => { const [up, low] = words(label(id)); return `<path d="M${x(id)} 134V${H - 10}" stroke="#1a0a10" stroke-width="7"/><path d="M${x(id) - 1} 134V${H - 10}" stroke="#7a4b50" stroke-width="2"/><g transform="translate(${x(id)} 72)">${sprite(S.p.nodes[id][0], .54)}</g>${[up, low].map((s, i) => `<text x="${x(id)}" y="${narrow ? 111 + i * 16 : 120}" text-anchor="middle" fill="#fff6f0" font-size="${narrow ? 14 : 18}" font-weight="700">${s}</text>`).join('')}`; }).join('');
+  const rows = list.map((k, i) => {
+    const y = 172 + i * ROW, a = x(k.from), b = x(k.to), d = Math.sign(b - a), on = i < S.step, c = KIND[k.kind][1], t = at(k.info), n = at(k.n) || 1;
+    // Hop over the line of any device that this packet does not visit.
+    const over = ids.filter((id) => (x(id) - a) * d > 1 && (b - x(id)) * d > 1).sort((p, q) => (x(p) - x(q)) * d).map((id) => `H${x(id) - d * 7}a7 7 0 0 ${d > 0 ? 1 : 0} ${d * 14} 0`).join('');
+    const one = (dy) => `<path d="M${a} ${y + dy}${over}H${b - d * 8}" fill="none" stroke="${c}" stroke-width="${i === S.step - 1 ? (n > 1 ? 4.500 : 6) : 3.500}"/><path d="M${b - d * 2} ${y + dy}l${-d * 14}-8v16Z" fill="${c}"/>`;
+    const notes = Object.entries(k.now || {}).map(([id, s]) => `<text x="${x(id)}" y="${y + 23 + (n > 1 ? 6 : 0)}" text-anchor="middle" style="fill:#7ff0e2" font-size="${F - 2}" font-weight="700">${s}</text>`);
+    return `<g data-row="${i}" opacity="${on ? 1 : .45}">${Array.from({ length: n }, (_, j) => one((j - (n - 1) / 2) * 9)).join('')}<text data-label x="${(a + b) / 2 + (k.seal ? 12 : 0)}" y="${y - 13 - (n - 1) * 4}" text-anchor="middle" fill="#fff6f0" font-size="${F}">${t}</text>${k.seal ? `<g data-lock="${y - 18 - (n - 1) * 4}">${LOCK}</g>` : ''}${notes.join('')}</g>`;
   }).join('');
+  svg.innerHTML = `<image href="art/floor-${narrow ? 'tall' : 'wide'}.webp" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" opacity=".7"/>${heads}${rows}`;
+  keepInside(svg);
+  $$('[data-lock]', svg).forEach((g) => { // the lock goes just before its label
+    const t = $('[data-label]', g.parentNode); let l = t.getBBox().x - 14;
+    if (l < 14) { t.setAttribute('dx', +(t.getAttribute('dx') || 0) + 14 - l); l = 14; }
+    g.setAttribute('transform', `translate(${l} ${g.dataset.lock}) scale(.85)`);
+  });
 }
 const drawScene = () => (S.view === 'net' ? drawNet() : drawSeq());
 const flash = () => still.matches || S.view !== 'net' || document.hidden;
 function fly(k) {
-  const run = S.run, g = $('#fly'), c = k.kind, big = Math.min(1.7, 1 + Math.log10(Math.max(1, size(k) / 200)) / 3.4);
-  const [A, M, B] = [L[k.from], L.hub, L[k.to]], [mx, my] = [M[0] + 114, M[1] - 2], T = 1500 / S.speed;
+  const run = S.run, g = $('#fly'), n = at(k.n) || 1, big = Math.min(1.7, 1 + Math.log10(Math.max(1, size(k) / n / 200)) / 3.4);
   if (!g || flash()) return Promise.resolve(true);
+  const pts = path(k), M = pts.indexOf(L.hub), legs = pts.length - 1, [mx, my] = [L.hub[0] + 114, L.hub[1] + 4], gap = .22, T = 750 * (legs + (n - 1) * gap) / S.speed;
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
   return new Promise((done) => {
     const t0 = performance.now();
-    const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
     const frame = (now) => {
       if (run !== S.run) { done(false); return; }
-      const t = Math.min(1, (now - t0) / T), [x, y] = t < .5 ? mix(A, M, t * 2) : mix(M, B, t * 2 - 1);
-      let copy = '';
-      if (t > .5) { const u = Math.min(1, (t - .5) * 2.4), [cx, cy] = mix(M, [mx, my], u); copy = letter(cx, cy - 34 * Math.sin(u * Math.PI), c, .8); }
-      g.innerHTML = copy + letter(x, y - 16, c, big);
+      const t = Math.min(1, (now - t0) / T), far = t * (legs + (n - 1) * gap);
+      let out = '';
+      if (far > M) { const u = Math.min(1, (far - M) * 1.2), [cx, cy] = mix(L.hub, [mx, my], u); out = letter(cx, cy - 34 * Math.sin(u * Math.PI), k, .8); }
+      for (let j = n - 1; j >= 0; j--) {
+        const p = Math.min(legs, far - j * gap); if (p < 0) continue;
+        const i = Math.min(legs - 1, Math.floor(p)), [x, y] = mix(pts[i], pts[i + 1], p - i);
+        out += letter(x, y - 16, k, big, k.seal && (!k.lan || (p >= 1 && p <= legs - 1)));
+      }
+      g.innerHTML = out;
       if (t < 1) requestAnimationFrame(frame); else { g.innerHTML = ''; done(true); }
     };
     requestAnimationFrame(frame);
@@ -77,12 +123,12 @@ function sync() {
   $$('#play button').forEach((b) => { b.disabled = (lock && b.dataset.c !== 'speed') || (b.dataset.c === 'prev' && !S.step) || (b.dataset.c === 'next' && S.step === list.length); });
   $$('[data-mode]').forEach((b) => { b.setAttribute('aria-pressed', +b.dataset.mode === S.mode); b.disabled = !!S.m; });
   $$('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === S.view));
-  drawPile(); drawFlow(); if (S.view === 'seq') drawSeq();
+  drawLive(); drawFlow(); if (S.view === 'seq') drawSeq();
 }
 async function step() {
   const k = packets()[S.step]; if (!k) return false;
   const run = ++S.run;
-  $('#cap').textContent = at(k.say);
+  $('#cap').textContent = at(k.say); drawLive(k);
   if (!(await fly(k)) || run !== S.run) return false;
   S.step++; sync(); return true;
 }
@@ -116,10 +162,10 @@ $('.scene2 .tools').onclick = (e) => {
 };
 
 /* ---------- packet list and inspector ---------- */
-$('#kinds').innerHTML = Object.values(KIND).map(([n, c]) => `<span><i class="dot" style="background:${c}"></i>${n}</span>`).join('');
+$('#kinds').innerHTML = Object.values(KIND).map(([n, c]) => `<span><i class="dot" style="background:${c}"></i>${n}</span>`).join('') + `<span><svg width="16" height="16" viewBox="-11 -11 22 22" aria-hidden="true">${LOCK}</svg>Sealed: the magpie cannot read it today</span>`;
 function drawFlow() {
   const hide = S.m && S.m.stage === 0;
-  $('#flow').innerHTML = packets().map((k, i) => (hide && i >= S.step ? '' : `<li><button data-k="${i}" class="${i < S.step ? 'on' : ''} ${S.open === i && S.tab === 'packet' ? 'open' : ''}"><span class="n" style="background:${KIND[k.kind][1]}">${i + 1}</span><span class="w">${label(k.from)} to ${label(k.to)}</span><span>${at(k.info)}</span><span class="z">${fmt(size(k))}</span></button></li>`)).join('') || '<li style="padding:4px 8px 10px">The packets appear here as you put them in order.</li>';
+  $('#flow').innerHTML = packets().map((k, i) => (hide && i >= S.step ? '' : `<li><button data-k="${i}" class="${i < S.step ? 'on' : ''} ${S.open === i && S.tab === 'packet' ? 'open' : ''}"><span class="n" style="background:${KIND[k.kind][1]}">${i + 1}</span><span class="w">${label(k.from)} to ${label(k.to)}</span><span>${at(k.info)}${k.seal ? ' <svg width="15" height="15" viewBox="-11 -11 22 22" role="img" aria-label="Sealed" style="display:inline-block;vertical-align:-2px">' + LOCK + '</svg>' : ''}</span><span class="z">${fmt(size(k))}</span></button></li>`)).join('') || '<li style="padding:4px 8px 10px">The packets appear here as you put them in order.</li>';
 }
 $('#flow').onclick = (e) => {
   const b = e.target.closest('[data-k]'); if (!b) return;
