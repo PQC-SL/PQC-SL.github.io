@@ -1,0 +1,107 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../src/Rng.php';
+require_once __DIR__ . '/../src/LatticeQuest.php';
+
+use LatticeQuest\LatticeQuest as LQ;
+
+function fail(string $m): never
+{
+    fwrite(STDERR, $m . PHP_EOL);
+    exit(2);
+}
+
+function play(array $p): void
+{
+    $v = fn(array $x) => '(' . implode(',', $x) . ')';
+    echo "Find the lattice point nearest the target {$v($p['target'])}.\n";
+    echo "Step A = {$v($p['basis'][0])}   Step B = {$v($p['basis'][1])}\n";
+    echo "Type how many of each to take, such as: 2 -1. Type q to give up.\n";
+    for ($tries = 0; ;) {
+        echo '> ';
+        $line = fgets(STDIN);
+        if ($line === false || trim($line) === 'q') {
+            echo 'The answer was ' . implode(' ', $p['solution']) . ".\n";
+            return;
+        }
+        if (!preg_match('/^(-?\d{1,9})[\s,]+(-?\d{1,9})$/', trim($line), $m)) {
+            echo "Two whole numbers, please, such as: 2 -1\n";
+            continue;
+        }
+        $tries++;
+        $w = LQ::walk($p, (int) $m[1], (int) $m[2]);
+        if ($w['solved']) {
+            echo "Solved. Tries: $tries.\n";
+            return;
+        }
+        echo "You are at {$v($w['at'])}, squared distance {$w['distance2']}.\n";
+    }
+}
+
+function scanPath(string $root): int
+{
+    file_exists($root) || fail("no such path: $root");
+    $skip = ['node_modules', '.git', 'target', 'vendor', 'dist', '.venv', '__pycache__'];
+    $files = [$root];
+    if (is_dir($root)) {
+        $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+            fn($f) => !($f->isDir() && in_array($f->getFilename(), $skip, true))
+        ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD);
+    }
+    $n = 0;
+    foreach ($files as $f) {
+        $f = (string) $f;
+        if (!is_file($f) || !is_readable($f) || ($f !== $root && filesize($f) > 1_000_000)) {
+            continue;
+        }
+        $data = file_get_contents($f);
+        if (str_contains($data, "\0")) {
+            continue;
+        }
+        foreach (LQ::scan($data) as $h) {
+            $n++;
+            echo "$f:{$h['line']}: {$h['rule']} -> {$h['use']}\n";
+        }
+    }
+    echo "Lines to review: $n. This matches text; confirm each one before changing it.\n";
+    return $n ? 1 : 0;
+}
+
+$rest = array_slice($argv, 2);
+try {
+    switch ($argv[1] ?? '') {
+        case 'play':
+            $l = $rest[0] ?? '1';
+            play(LQ::puzzle(random_int(0, 0xffffffff), ctype_digit($l) ? (int) $l : -1));
+            break;
+        case 'daily':
+            play(LQ::daily(date('Y-m-d')));
+            break;
+        case 'scan':
+            exit(scanPath($rest[0] ?? fail('scan needs a path')));
+        case 'check':
+            $a = LQ::lookup(implode(' ', $rest)) ?? fail('unknown algorithm');
+            echo "{$a['name']}: {$a['verdict']}. {$a['why']}\nUse: {$a['use']}\n";
+            break;
+        case 'mosca':
+            count($rest) === 3 && count(array_filter($rest, 'is_numeric')) === 3 || fail('mosca needs three numbers');
+            $gap = LQ::mosca(...array_map('floatval', $rest));
+            echo $gap > 0 ? "Act now: exposed for $gap years.\n" : 'Not yet exposed: ' . abs($gap) . " years to spare.\n";
+            break;
+        default:
+            echo 'Lattice Quest ' . LQ::spec()['version'] . "\n\n" . <<<'HELP'
+              latticequest play [level 0-5]        find the hidden lattice point
+              latticequest daily                   today's puzzle, the same in every language
+              latticequest scan <path>             list lines naming algorithms due for replacement
+              latticequest check <algorithm>       is this algorithm staying or going?
+              latticequest mosca <secret> <move> <threat>   years; should you act now?
+
+            HELP;
+            exit(in_array($argv[1] ?? '', ['', 'help', '-h', '--help'], true) ? 0 : 2);
+    }
+} catch (InvalidArgumentException $e) {
+    fail($e->getMessage());
+}

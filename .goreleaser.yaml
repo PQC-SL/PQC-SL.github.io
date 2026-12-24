@@ -1,0 +1,35 @@
+version: 2
+project_name: latticequest
+builds:
+  - dir: packages/go
+    main: ./cmd/latticequest
+    env: [CGO_ENABLED=0]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags: ["-s -w"]
+archives:
+  - formats: [tar.gz]
+    format_overrides: [{ goos: windows, formats: [zip] }]
+nfpms:
+  - formats: [deb, rpm, apk, archlinux]
+    maintainer: Ashen Wijesingha <AshenWijesingha@users.noreply.github.com>
+    description: Learn post-quantum cryptography by playing in the terminal.
+    homepage: https://github.com/AshenWijesingha/latticequest
+    license: MIT
+dockers_v2:
+  - images: [ghcr.io/ashenwijesingha/latticequest]
+    tags: ["{{ .Version }}", latest]
+    platforms: [linux/amd64, linux/arm64]
+homebrew_casks:
+  - repository: { owner: AshenWijesingha, name: homebrew-tap, token: "{{ .Env.TAP_TOKEN }}" }
+    skip_upload: '{{ if .Env.TAP_TOKEN }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/AshenWijesingha/latticequest
+    description: Learn post-quantum cryptography by playing
+scoops:
+  - repository: { owner: AshenWijesingha, name: scoop-bucket, token: "{{ .Env.TAP_TOKEN }}" }
+    skip_upload: '{{ if .Env.TAP_TOKEN }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/AshenWijesingha/latticequest
+    description: Learn post-quantum cryptography by playing
+    license: MIT
+checksum: { name_template: checksums.txt }

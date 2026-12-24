@@ -1,0 +1,16 @@
+[package]
+name = "latticequest"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+license = "MIT"
+description = "Learn post-quantum cryptography by playing: lattice puzzles, toy LWE and a scanner for algorithms due for replacement."
+repository = "https://github.com/AshenWijesingha/latticequest"
+readme = "README.md"
+keywords = ["post-quantum", "pqc", "ml-kem", "lattice", "education"]
+categories = ["cryptography", "command-line-utilities"]
+
+[dependencies]
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

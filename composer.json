@@ -1,0 +1,11 @@
+{
+  "name": "ashenwijesingha/latticequest",
+  "description": "Learn post-quantum cryptography by playing: lattice puzzles, toy LWE and a scanner for algorithms due for replacement.",
+  "type": "library",
+  "license": "MIT",
+  "authors": [{ "name": "Ashen Wijesingha" }],
+  "keywords": ["post-quantum", "pqc", "ml-kem", "ml-dsa", "education"],
+  "require": { "php": ">=8.1", "ext-json": "*" },
+  "autoload": { "psr-4": { "LatticeQuest\\": "packages/php/src/" } },
+  "bin": ["packages/php/bin/latticequest"]
+}

@@ -1,0 +1,77 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "date"
+require "find"
+require_relative "../lib/latticequest"
+LQ = LatticeQuest
+SKIP = %w[node_modules .git target vendor dist .venv __pycache__].freeze
+
+def play(p)
+  puts "Find the lattice point nearest the target (#{p['target'].join(',')})."
+  puts "Step A = (#{p['basis'][0].join(',')})   Step B = (#{p['basis'][1].join(',')})"
+  puts "Type how many of each to take, such as: 2 -1. Type q to give up."
+  tries = 0
+  loop do
+    print "> "
+    line = $stdin.gets&.strip
+    return puts("The answer was #{p['solution'].join(' ')}.") if line.nil? || line == "q"
+    next puts("Two whole numbers, please, such as: 2 -1") unless (m = line.match(/\A(-?\d+)[\s,]+(-?\d+)\z/))
+
+    tries += 1
+    w = LQ.walk(p, m[1].to_i, m[2].to_i)
+    return puts("Solved. Tries: #{tries}.") if w[:solved]
+
+    puts "You are at (#{w[:at].join(',')}), squared distance #{w[:distance2]}."
+  end
+end
+
+def scan(root)
+  abort_with("no such path: #{root}") unless File.exist?(root)
+  n = 0
+  Find.find(root) do |f|
+    Find.prune if f != root && File.directory?(f) && SKIP.include?(File.basename(f))
+    next unless File.file?(f) && File.readable?(f) && (f == root || File.size(f) <= 1_000_000)
+
+    data = File.binread(f).force_encoding("UTF-8")
+    next if data.include?("\0")
+
+    LQ.scan(data).each { |h| n += 1; puts "#{f}:#{h[:line]}: #{h[:rule]} -> #{h[:use]}" }
+  end
+  puts "Lines to review: #{n}. This matches text; confirm each one before changing it."
+  exit(n.zero? ? 0 : 1)
+end
+
+def abort_with(msg)
+  warn msg
+  exit 2
+end
+
+cmd, *rest = ARGV
+begin
+  case cmd
+  when "play" then play(LQ.puzzle(rand(2**32), Integer(rest[0] || 1)))
+  when "daily" then play(LQ.daily(Date.today.iso8601))
+  when "scan" then scan(rest[0] || abort_with("scan needs a path"))
+  when "check"
+    a = LQ.lookup(rest.join(" ")) || abort_with("unknown algorithm")
+    puts "#{a['name']}: #{a['verdict']}. #{a['why']}", "Use: #{a['use']}"
+  when "mosca"
+    abort_with("mosca needs three numbers") unless rest.size == 3
+    gap = LQ.mosca(*rest.map { |v| Float(v) })
+    puts gap.positive? ? "Act now: exposed for #{gap} years." : "Not yet exposed: #{-gap} years to spare."
+  else
+    puts <<~HELP
+      Lattice Quest #{LQ::VERSION}
+
+        latticequest play [level 0-5]        find the hidden lattice point
+        latticequest daily                   today's puzzle, the same in every language
+        latticequest scan <path>             list lines naming algorithms due for replacement
+        latticequest check <algorithm>       is this algorithm staying or going?
+        latticequest mosca <secret> <move> <threat>   years; should you act now?
+    HELP
+    exit([nil, "help", "-h", "--help"].include?(cmd) ? 0 : 2)
+  end
+rescue ArgumentError => e
+  abort_with(e.message)
+end

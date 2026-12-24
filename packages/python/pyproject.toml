@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "latticequest"
+version = "0.1.0"
+description = "Learn post-quantum cryptography by playing: lattice puzzles, toy LWE and a scanner for algorithms due for replacement."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "Ashen Wijesingha" }]
+keywords = ["post-quantum", "pqc", "ml-kem", "ml-dsa", "education", "game"]
+
+[project.urls]
+Source = "https://github.com/AshenWijesingha/latticequest"
+
+[project.scripts]
+latticequest = "latticequest.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/latticequest"]

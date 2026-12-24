@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lattice Quest</title>
+<meta name="claude:search" content="Lattice Quest is a gamified explorer of post-quantum cryptography. You pick one of ten protocols such as TLS, SSH, WireGuard or DNSSEC, watch packets cross an isometric network while a magpie copies them, switch between today’s locks and ML-KEM or ML-DSA, inspect the bytes, and complete missions for crystals and ranks. It also has a pink salt mine with six training chambers, a daily lattice puzzle and sourced facts. Also: PQC protocol visualizer, packet simulator, crypto learning game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Learn post-quantum cryptography by playing.">
+<link rel="icon" href="art/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="art/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+@font-face{font-family:"Bowlby One";src:url(fonts/bowlby-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Work Sans";src:url(fonts/work-sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--sky:light-dark(#ffdccb,#2b0a16);--wall:light-dark(#f09a8a,#6d2331);--wall2:light-dark(#e58072,#5a1a28);--ink:light-dark(#2c0814,#ffeee6);--card:light-dark(#fff6f0,#3f1020);--pit:#3b0d1b;--pit2:#561527;--salt:#fff6f0;--brine:#19c2b0;--pink:#ff9f90;--soft:light-dark(#5d2230,#f3c3b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,5vw,46px)}h3{font-size:21px}p{margin:0 0 12px;max-width:66ch}
+.wrap{max-width:1180px;margin:auto;padding-inline:max(16px,3vw)}
+button,.btn{font:700 17px/1.2 "Work Sans",system-ui,sans-serif;min-height:48px;padding:12px 20px;border:0;border-radius:12px;background:var(--brine);color:#05201d;cursor:pointer;box-shadow:0 4px 0 #0c7f73;text-align:center}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0c7f73}
+button.alt{background:var(--salt);color:#3b0d1b;box-shadow:0 4px 0 #c9968a}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--brine);outline-offset:3px}
+a{color:inherit;text-underline-offset:3px}
+svg{display:block;max-width:100%}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="bead" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#d5fff9"/><stop offset="0.35" stop-color="#19c2b0"/><stop offset="1" stop-color="#075a51"/></radialGradient><radialGradient id="beadbad" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fffbe0"/><stop offset="0.35" stop-color="#ffc21f"/><stop offset="1" stop-color="#8a5200"/></radialGradient><linearGradient id="tubeT" x2="0" y2="1"><stop offset="0" stop-color="#7ff0e2"/><stop offset="0.3" stop-color="#19c2b0"/><stop offset="1" stop-color="#07655a"/></linearGradient><linearGradient id="tubeR" x2="0" y2="1"><stop offset="0" stop-color="#ff9a94"/><stop offset="0.3" stop-color="#c9404a"/><stop offset="1" stop-color="#651220"/></linearGradient><linearGradient id="pin" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#cbb3aa"/></linearGradient></defs></svg>
+
+<header>
+<style>
+header{background:var(--sky)}
+header .bar1{display:flex;align-items:center;gap:6px 24px;flex-wrap:wrap;padding-block:8px;max-width:1500px}
+header a{text-decoration:none;white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;font-weight:700}
+#home{font:400 20px "Bowlby One",Impact,sans-serif;gap:8px}#home svg{width:26px;color:var(--brine)}
+header nav{display:flex;gap:20px}header nav a[aria-current]{box-shadow:inset 0 -4px 0 var(--brine)}
+.rank{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:15px}.rank b{display:block;line-height:1.2}
+.meter{width:120px;height:10px;border-radius:5px;background:#0002;overflow:hidden;box-shadow:inset 0 0 0 1px var(--soft)}.meter i{display:block;height:100%;background:var(--brine)}
+@media(max-width:800px){.rank .meter{display:none}}
+@media(max-width:480px){#play{gap:6px;padding-inline:10px}#play button{padding-inline:10px;font-size:15px;min-width:44px}#play span{width:100%}}
+@media(max-width:560px){header .bar1{padding-block:4px;gap:0 14px}.rank .meter{display:none}.rank{font-size:14px;text-align:right}header nav{order:3;width:100%}#home{font-size:18px}}
+</style>
+<div class="wrap bar1"><a id="home" href="#tls"><img src="art/gem.webp" width="34" height="34" alt="">Lattice Quest</a><nav aria-label="Main"><a href="#tls" data-nav="explorer">Explorer</a><a href="#mine" data-nav="mine">Training mine</a><a href="#facts" data-nav="facts">Facts</a></nav><div class="rank"><div><b id="rank"></b><span id="total"></span></div><div class="meter"><i id="meter"></i></div></div></div>
+</header>
+
+<main id="explorer">
+<style>
+#explorer{background:linear-gradient(var(--wall),var(--wall2));padding-block:16px 28px;min-height:calc(100vh - 62px)}
+.desk{max-width:1500px;display:grid;gap:14px;grid-template-columns:236px minmax(0,1fr) 350px;grid-template-areas:"list scene side" "list flow side";align-items:start}
+.pane{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 4px 0 #0003}
+.list{grid-area:list}.list input[type=text]{width:calc(100% - 24px);margin:12px 12px 4px;border-color:var(--wall2)}
+.list h2{font-size:15px;padding:10px 14px 2px;font-family:"Work Sans",sans-serif;font-weight:700;color:var(--soft)}
+.list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;background:none;color:inherit;box-shadow:none;border-radius:0;text-align:left;padding:8px 14px;align-items:center}
+.list button small{font-weight:400;font-size:14px;grid-column:1}.list button .gems{grid-row:1/3;grid-column:2;gap:0}.list button .gems img{width:21px;height:21px;margin:-2px}
+.list button:hover{background:#f09a8a33}.list button[aria-current]{background:var(--pit);color:var(--salt);box-shadow:inset 5px 0 0 var(--brine)}
+.scene2{grid-area:scene;background:#2a0812;color:var(--salt);position:relative}
+.scene2 svg text{paint-order:stroke;stroke:#3b0d1b;stroke-width:5px;stroke-linejoin:round}.scene2 svg{width:100%;touch-action:manipulation}
+.tools{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px 14px;justify-content:space-between}
+.seg{display:inline-flex;background:var(--pit2);border-radius:12px;padding:3px}.seg button{background:none;color:var(--salt);box-shadow:none;min-height:44px;padding:6px 14px;font-size:15px;border-radius:9px}.seg button[aria-pressed=true]{background:var(--salt);color:#3b0d1b}.seg button.pq[aria-pressed=true]{background:var(--brine)}
+.cap{padding:0 18px 6px;font-size:18px;min-height:62px;margin:0;max-width:none}
+.play{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px 16px;align-items:center}.play button{min-width:48px;padding-inline:16px}.play span{margin-left:auto;font-size:15px}
+.flow{grid-area:flow}.flow h2,.side h2{font-size:20px}.flow header,.flow .hd{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:14px 16px 8px}
+.kinds{display:flex;gap:12px;flex-wrap:wrap;font-size:14px}.kinds span{display:inline-flex;gap:6px;align-items:center}.dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1.5px #3b0d1b66}
+.flow ol{list-style:none;margin:0;padding:0 8px 10px}
+.flow li button{display:grid;grid-template-columns:30px minmax(0,1.1fr) minmax(0,1.6fr) 84px;gap:4px 12px;align-items:center;width:100%;background:none;color:inherit;box-shadow:none;border-radius:10px;text-align:left;font-weight:500;font-size:15px;padding:7px 8px;min-height:44px}
+.flow li button:hover{background:#f09a8a33}.flow li button.on{background:#19c2b033}.flow li button.open{box-shadow:inset 0 0 0 2px var(--brine)}
+.flow li .n{width:28px;height:28px;border-radius:50%;background-image:radial-gradient(circle at 35% 28%,#ffffffb0,#fff0 45%),radial-gradient(circle,#0000 55%,#0003)!important;display:grid;place-items:center;font-weight:700;color:#3b0d1b;box-shadow:inset 0 0 0 1.5px #3b0d1b66}.flow li .z{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.side{grid-area:side;padding:0 18px 20px}.tabs{display:flex;margin:0 -18px 16px;background:var(--pit)}.tabs button{flex:1;background:none;color:var(--salt);box-shadow:none;border-radius:0;padding-inline:4px;font-size:15px}.tabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:inset 0 5px 0 var(--brine)}
+.side p{margin-bottom:12px}.side dl{margin:0 0 16px}.side dl div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;padding:9px 0;border-top:1.5px solid #c98b8066;font-size:15px}.side dt{color:var(--soft)}.side dd{margin:0;font-weight:700}
+.ready{display:grid;gap:8px;margin-bottom:16px}.ready div{border-radius:10px;padding:9px 12px;font-size:15px;color:#2c0814}.ready .r2{background:#8fe6db}.ready .r1{background:#ffd98a}.ready .r0{background:#ffb8ab}
+.opts{display:grid;gap:10px;margin:12px 0}.opts button{text-align:left;font-size:16px;box-shadow:0 4px 0 #c9968a,inset 0 0 0 2px #c9968a}
+.side .say{font-weight:500}.side .say.good{color:light-dark(#0a655b,#7ff0e2)}.side .say.bad{color:light-dark(#a3252e,#ffb3a7)}
+.steps3{display:flex;gap:6px;margin:0 0 12px}.steps3 i{flex:1;height:8px;border-radius:4px;background:#c98b8066}.steps3 i.on{background:var(--brine)}
+.seglen{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:2px;margin:12px 0}.seglen i{min-width:5px;background:#c98b80}.seglen i.w{background:#c94f55}.seglen i.l{background:var(--brine)}
+.fields{list-style:none;margin:0;padding:0}.fields li{padding:10px 0;border-top:1.5px solid #c98b8066;font-size:15px}.fields b{display:flex;justify-content:space-between;gap:12px}.fields span.t{font-weight:700;color:light-dark(#a3252e,#ffb3a7)}
+.fields code{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--pit);color:#ffc9bd;font-size:13px;line-height:1.5}
+@media(max-width:1160px){.desk{grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"list list" "scene side" "flow side"}.list>input[type=text],.list h2{display:none}.list .in{display:flex;overflow-x:auto;padding:6px;gap:4px}.list button{width:auto;flex:none;border-radius:12px;padding:6px 14px}.list button small{display:none}.list button .gems{grid-row:1}}
+@media(max-width:840px){.desk{grid-template-columns:minmax(0,1fr);grid-template-areas:"list" "scene" "side" "flow"}.flow li button{grid-template-columns:30px minmax(0,1fr) auto}.flow li .w{grid-column:2;grid-row:2;font-size:14px;font-weight:400}.flow li .n{grid-row:1/3}.flow li .z{grid-row:1/3;grid-column:3}}
+</style>
+<h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Lattice Quest, the post-quantum protocol explorer</h1>
+<div class="wrap desk">
+<nav class="pane list" aria-label="Protocols"><input type="text" id="find" placeholder="Find a protocol" aria-label="Find a protocol" autocomplete="off"><div class="in" id="plist"></div></nav>
+<section class="pane scene2" aria-label="Network"><div class="tools"><div class="seg" role="group" aria-label="View"><button data-view="net" aria-pressed="true">Network</button><button data-view="seq" aria-pressed="false">Sequence</button></div><div class="seg" role="group" aria-label="Locks"><button data-mode="0" aria-pressed="true">Today’s locks</button><button data-mode="1" class="pq" aria-pressed="false">Post-quantum</button></div></div><svg id="net" role="img" aria-label="Network diagram"></svg><p class="cap" id="cap" aria-live="polite"></p><div class="play" id="play"><button class="alt" data-c="prev" aria-label="Previous packet">Back</button><button data-c="play">Play</button><button class="alt" data-c="next" aria-label="Next packet">Step</button><button class="alt" data-c="reset">Reset</button><button class="alt" data-c="speed" aria-label="Speed">1×</button><span id="prog"></span></div></section>
+<section class="pane flow"><div class="hd"><h2>Packet flow</h2><div class="kinds" id="kinds"></div></div><ol id="flow"></ol></section>
+<section class="pane side" aria-label="Details"><div class="tabs" role="tablist"><button role="tab" data-tab="mission" id="tab-mission">Mission</button><button role="tab" data-tab="about" id="tab-about">Overview</button><button role="tab" data-tab="packet" id="tab-packet">Packet</button></div><div id="side" role="tabpanel"></div></section>
+</div>
+</main>
+
+
+<main id="map" hidden>
+<style>
+.top{background:var(--sky);position:relative;overflow:hidden}
+.top .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:center;gap:32px}
+.top h1{font-size:clamp(34px,5.4vw,52px)}
+.top .txt{padding-block:26px 34px}.top p{font-size:18px;margin:14px 0 18px;max-width:46ch}
+.scene{align-self:center;width:100%;height:auto;border-radius:22px;margin-block:22px;box-shadow:0 10px 30px #3b0d1b55;display:block}
+.wall{background:linear-gradient(var(--wall),var(--wall2));padding-block:26px 48px;border-top:10px solid var(--salt)}
+.rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;list-style:none;margin:0;padding:0}
+.room{display:flex;flex-direction:column;width:100%;height:100%;padding:0;background:var(--pit);color:var(--salt);border:5px solid #ffc9bd;border-radius:44px 40px 14px 18px;overflow:hidden;box-shadow:0 6px 0 #0003;text-align:left;font-weight:500;transition:transform .15s}
+.room:hover{transform:translateY(-4px)}.room:active{box-shadow:none}
+.room>img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block}
+.room div{padding:14px 20px 20px;display:grid;gap:6px;flex:1;align-content:start;font-size:16px;line-height:1.4}
+.room b{font:400 20px/1.15 "Bowlby One",Impact,sans-serif}
+.gems{display:flex;gap:2px}.gems img{width:30px;height:30px;margin:-3px}
+@media(max-width:860px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.rooms{gap:12px}.room{border-radius:28px 24px 12px 14px}.room div{padding:10px 14px 16px;font-size:15px}.room b{font-size:16px}.top .wrap{grid-template-columns:minmax(0,1fr);gap:0}.top .txt{padding-bottom:0}}
+.daily{background:var(--pit);color:var(--salt);padding-block:44px}
+</style>
+<section class="top"><div class="wrap"><div class="txt"><h1>Outwit the magpie before the old locks fail</h1><p>A magpie is collecting sealed letters today, to open once today’s locks can be broken. Explore six chambers of a salt mine and learn the new locks, ML-KEM and ML-DSA, by using them.</p><button id="go">Start training</button></div>
+<img class="scene" src="art/hero.webp" width="1320" height="920" alt="A mole in a miner’s helmet beside a salt mine at sunset, with a magpie holding a letter"></div></section>
+<section class="wall"><div class="wrap"><h2 style="margin-bottom:18px">Six chambers</h2><ol class="rooms" id="rooms"></ol></div></section>
+<section class="daily"><div class="wrap"><h2>Today’s seam</h2><p style="margin-top:10px">One lattice puzzle a day. The Python, Go, Rust, Ruby, PHP and Node command-line editions give the same puzzle on the same date.</p><div id="daily"></div></div></section>
+</main>
+
+<main id="stage" hidden>
+<style>
+#stage{background:linear-gradient(var(--wall),var(--wall2));min-height:calc(100vh - 68px);padding-block:24px 56px}
+.lead{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:end;margin:8px 0 18px}
+.lead p{font-size:18px;margin:8px 0 0}
+.pit{background:var(--pit);color:var(--salt);border-radius:26px;padding:clamp(16px,2.6vw,28px);box-shadow:inset 0 0 0 5px #ffc9bd}
+.say{min-height:54px;margin:16px 0 0;font-weight:500;max-width:none}
+.say.good{color:#7ff0e2}.say.bad{color:#ffb3a7}
+.done{background:var(--card);border-radius:20px;padding:22px;margin-top:18px}.done .gems{margin:12px 0}.done .gems img{width:64px;height:64px}
+.back{display:inline-flex;min-height:44px;align-items:center;font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.lead{grid-template-columns:76px minmax(0,1fr)}}
+.moll{width:100%;height:auto;display:block}.board{width:100%;aspect-ratio:1;max-height:62vh;background:var(--pit2) url(art/floor-tall.webp) center/cover;box-shadow:inset 0 0 0 2px #0006;border-radius:16px;touch-action:manipulation}
+.pads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.pads button{display:grid;justify-items:center;gap:4px;padding:10px}.pads svg{width:58px;height:58px}
+.letter{background:radial-gradient(120% 90% at 20% 0,#fffaf3,#f7e6d6 60%,#e6cbb9);box-shadow:0 1px 0 #fff inset,0 14px 26px #0007;color:#3b0d1b;border-radius:10px;padding:26px 24px;position:relative;overflow:hidden;min-height:150px}
+.letter::before{content:"";position:absolute;right:12px;top:10px;width:78px;height:78px;background:url(art/seal.webp) center/contain no-repeat;filter:drop-shadow(0 3px 3px #3b0d1b66)}
+.letter b{font:400 24px/1.15 "Bowlby One",Impact,sans-serif;display:block;padding-right:74px}
+.bar{position:relative;height:40px;background:var(--pit2);border-radius:8px;margin:30px 0 8px}.bar i{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-inline:8px;font:700 14px "Work Sans",sans-serif;color:#3b0d1b;white-space:nowrap;overflow:hidden}.bar i+i{justify-content:flex-end}.bar u{position:absolute;top:-22px;bottom:-6px;border-left:4px solid #c94f55;padding-left:6px;font:700 14px/16px "Work Sans",sans-serif;text-decoration:none;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--brine)}
+input[type=text]{font:16px "Work Sans",sans-serif;width:100%;min-height:48px;border-radius:10px;border:3px solid var(--pink);background:var(--salt);color:#3b0d1b;padding:8px 12px}
+.sum{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font:400 clamp(26px,5vw,40px) "Bowlby One",Impact,sans-serif}.sum small{display:block;font:500 15px "Work Sans",sans-serif}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:10px}.log li{background:var(--pit2);border-radius:12px;padding:12px 14px}.log code{font-size:14px;color:#ffc9bd;overflow-wrap:anywhere}
+.jobs{display:grid;gap:8px}.jobs button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;text-align:left;width:100%}.jobs small{font-weight:500;font-size:15px}
+.pip{display:inline-flex;gap:3px;vertical-align:middle}.pip i{width:7px;height:14px;border-radius:2px;background:#c94f55}.pip.e i{background:#3b0d1b}
+.track{display:flex;gap:3px;height:44px;margin:12px 0;background:var(--pit2);border-radius:8px;overflow:hidden}.track i{background:var(--pink);color:#3b0d1b;font:700 14px "Work Sans",sans-serif;display:grid;place-items:center;overflow:hidden}
+</style>
+<div class="wrap"><a class="back" href="#mine">Back to the mine</a><div class="lead"><img src="art/mole.webp" alt="" class="moll"><div><h2 id="title" tabindex="-1"></h2><p id="goal"></p></div></div><div class="pit" id="pit"></div><div id="done" aria-live="polite"></div></div>
+</main>
+
+<main id="facts" hidden>
+<style>
+#facts{background:var(--sky);padding-block:28px 60px}
+.fact{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:6px 28px;padding-block:20px;border-top:3px solid var(--wall)}
+.fact .big{font-size:clamp(26px,4vw,36px)}.fact p{margin:0 0 6px}
+@media(max-width:640px){.fact{grid-template-columns:minmax(0,1fr)}}
+#facts h2{margin:8px 0 14px}#facts section+section{margin-top:44px}
+</style>
+<div class="wrap"><section><h2>What is true today</h2><p>Checked on 24 December 2026. This story is moving, so follow the links for the latest.</p><div id="news"></div></section>
+<section><h2>Where the game simplifies</h2><p>The lattice puzzles have 2 dimensions and the noise chamber uses a secret of 4 numbers. A computer solves both instantly. ML-KEM-768 uses a secret of 768 small numbers arranged as polynomials, and compresses what it sends. The best known attacks on it are far beyond practical reach.</p><p>The explorer leaves out acknowledgements, addresses and retries. Sizes of keys, signatures and ciphertexts are exact, and the other sizes are typical. Post-quantum mode shows where each protocol is heading: the Overview tab says which parts you can use today.</p><p>The signing chamber shows one number at a time. ML-DSA checks many numbers at once and throws the whole attempt away if any one of them falls outside the safe band.</p><p>Only the assay room runs the real standards, using the open-source noble libraries inside your browser. Treat it as a demonstration, not as a place for real secrets.</p></section>
+<section><h2>Words worth knowing</h2><div id="words"></div></section><section><p>The idea of a protocol explorer was inspired by <a href="https://protocol-explorer-alpha.vercel.app/">Protocol Explorer</a> by DilumSanjaya. The code, drawings and text here are our own.</p></section></div>
+</main>
+<script src="engine.js"></script>
+<script src="protocols.js"></script>
+<script src="game.js"></script>
+<script src="explorer.js"></script>
+</body>
+</html>

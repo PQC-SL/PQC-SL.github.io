@@ -1,0 +1,52 @@
+{
+  "name": "latticequest",
+  "version": "0.1.0",
+  "description": "Learn post-quantum cryptography by playing: lattice puzzles, a toy LWE scheme, a scanner for algorithms due for replacement, and real ML-KEM and ML-DSA.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/core.js"
+    },
+    "./real": {
+      "types": "./src/real.d.ts",
+      "default": "./src/real.js"
+    }
+  },
+  "bin": {
+    "latticequest": "bin/latticequest.js"
+  },
+  "files": [
+    "src",
+    "bin"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "keywords": [
+    "post-quantum",
+    "pqc",
+    "ml-kem",
+    "ml-dsa",
+    "lattice",
+    "education",
+    "game"
+  ],
+  "license": "MIT",
+  "author": "Ashen Wijesingha",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AshenWijesingha/latticequest.git",
+    "directory": "packages/js"
+  },
+  "dependencies": {
+    "@noble/curves": "2.2.0",
+    "@noble/post-quantum": "0.7.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
